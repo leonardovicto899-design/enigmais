@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enigma</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+        
+        input:focus {
+            outline: none;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .glow-text {
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.7);
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid #333;
+            color: #555;
+            transition: all 0.3s ease;
+        }
+        .nav-btn:hover {
+            border-color: #777;
+            color: #fff;
+        }
+        .nav-btn.active {
+            border-color: #fff;
+            background-color: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+            transform: scale(1.1);
+        }
+
+        /* Estilo para o botão de áudio Morse */
+        .morse-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background 0.3s;
+        }
+        .morse-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .morse-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Elementos escondidos */
+        .hidden-trigger {
+            position: fixed;
+            opacity: 0.02; /* Quase invisível */
+            cursor: pointer;
+            color: white;
+            z-index: 50;
+            padding: 20px;
+            font-size: 24px;
+            transition: opacity 0.3s;
+        }
+        .hidden-trigger:hover {
+            opacity: 0.3; /* Leve destaque ao passar o mouse */
+            text-shadow: 0 0 10px white;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative">
+
+    <div class="w-full max-w-md text-center p-4 relative z-10">
+        
+        <div id="clue-container" class="mb-8 min-h-[4rem] flex flex-col items-center justify-center text-white glow-text select-all transition-opacity duration-500">
+            <!-- Conteúdo dinâmico -->
+        </div>
+
+        <input 
+            type="text" 
+            id="enigma-input" 
+            class="bg-white/10 border-b-2 border-white text-center text-white text-xl w-full py-3 placeholder-gray-500 transition-all duration-300"
+            placeholder="Digite o código..."
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+        >
+        
+    </div>
+
+    <div id="nav-container" class="mt-12 flex flex-wrap justify-center gap-4 opacity-0 transition-opacity duration-700 max-w-sm relative z-10">
+        <!-- Botões de navegação -->
+    </div>
+
+    <!-- Container para elementos "fora" do fluxo normal -->
+    <div id="extra-elements"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.getElementById('enigma-input');
+            const clueContainer = document.getElementById('clue-container');
+            const navContainer = document.getElementById('nav-container');
+            const extraElements = document.getElementById('extra-elements');
+            
+            // Contexto de áudio para o Morse
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            const phases = {
+                1: {
+                    id: 1,
+                    clue: "WCP",
+                    clueClasses: ["text-2xl", "tracking-[0.3em]", "font-bold"],
+                    answer: "230316",
+                    placeholder: "Fase 1...",
+                },
+                2: {
+                    id: 2,
+                    clue: "TsOzcyBhY2VpdGFtb3MgbyBhbW9yIHF1ZSBhY2hhbW9zIG1lcmVjZXI=",
+                    clueClasses: ["text-sm", "break-all", "px-6"],
+                    answer: "as vantagens de ser invisivel",
+                },
+                3: {
+                    id: 3,
+                    clue: "uv yberan",
+                    clueClasses: ["text-2xl", "tracking-widest"],
+                    answer: "hi lorena",
+                },
+                4: {
+                    id: 4,
+                    type: "morse",
+                    clue: "Clique para ouvir",
+                    // Morse: roxo / casamento / outono
+                    morseCode: ".-. --- -..- --- / -.-. .- ... .- -- . -. - --- / --- ..- - --- -. ---",
+                    clueClasses: ["text-lg"],
+                    answer: "abigail",
+                },
+                5: {
+                    id: 5,
+                    clue: "01100111 01101111 01101110 00001010",
+                    clueClasses: ["text-sm", "tracking-tighter"],
+                    answer: "hunter x hunter",
+                },
+                6: {
+                    id: 6,
+                    type: "hidden-download",
+                    clue: "...",
+                    clueClasses: ["text-4xl", "animate-pulse"],
+                    answer: "999999",
+                    setup: () => {
+                        // Cria botão escondido no canto superior esquerdo
+                        const btn = document.createElement('div');
+                        btn.className = "hidden-trigger top-4 left-4";
+                        btn.innerHTML = "⬇";
+                        btn.title = "Download";
+                        btn.onclick = () => downloadFile("codigo.txt", "999999");
+                        extraElements.appendChild(btn);
+                    }
+                },
+                7: {
+                    id: 7,
+                    clue: "algo de errado nao esta certo<br><br><span class='text-yellow-500 tracking-widest text-xl'>vfnhdhr</span>",
+                    clueClasses: ["text-lg"],
+                    answer: "isaque"
+                },
+                8: {
+                    id: 8,
+                    type: "hidden-link",
+                    clue: "Onde está ele?",
+                    clueClasses: ["text-xl"],
+                    answer: "labubu",
+                    setup: () => {
+                        // Cria link escondido no canto inferior direito
+                        const link = document.createElement('a');
+                        link.className = "hidden-trigger bottom-4 right-4";
+                        link.href = "https://uploads.onecompiler.io/43nbuw62r/449rcz5bm/LAZARO%20SAMUEL%20INACIO%20DA%20ROSA.jpg";
+                        link.target = "_blank";
+                        link.innerHTML = "↗";
+                        extraElements.appendChild(link);
+                    }
+                },
+                9: {
+                    id: 9,
+                    clue: "ACESSO CONCEDIDO",
+                    clueClasses: ["text-2xl", "font-bold", "text-green-500"],
+                    isVictory: true
+                }
+            };
+
+            let currentPhase = 1;
+            let maxUnlockedPhase = 1;
+
+            loadPhase(1);
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') checkAnswer();
+            });
+
+            function checkAnswer() {
+                const phaseData = phases[currentPhase];
+                if (!phaseData || phaseData.isVictory) return;
+
+                const attempt = input.value.trim().toLowerCase();
+                if (attempt === phaseData.answer.toLowerCase()) {
+                    unlockNextPhase();
+                } else {
+                    shakeInput();
+                }
+            }
+
+            function unlockNextPhase() {
+                const nextPhase = currentPhase + 1;
+                if (phases[nextPhase]) {
+                    if (nextPhase > maxUnlockedPhase) maxUnlockedPhase = nextPhase;
+                    loadPhase(nextPhase);
+                }
+            }
+
+            function loadPhase(phaseId) {
+                currentPhase = phaseId;
+                const data = phases[phaseId];
+
+                // Limpa elementos extras (botões escondidos, etc)
+                extraElements.innerHTML = '';
+                
+                clueContainer.style.opacity = 0;
+
+                setTimeout(() => {
+                    clueContainer.innerHTML = "";
+                    clueContainer.className = "mb-8 min-h-[4rem] flex flex-col items-center justify-center text-white glow-text select-all transition-opacity duration-500";
+                    
+                    if (data.clueClasses) clueContainer.classList.add(...data.clueClasses);
+
+                    // Lógica específica por tipo de fase
+                    if (data.type === "morse") {
+                        const btn = document.createElement('button');
+                        btn.className = "morse-btn";
+                        btn.innerHTML = `
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                            <span>Ouvir Mensagem</span>
+                        `;
+                        btn.onclick = () => playMorse(data.morseCode);
+                        clueContainer.appendChild(btn);
+                    } else {
+                        clueContainer.innerHTML = data.clue;
+                    }
+
+                    // Executa setup especial se houver (para criar elementos escondidos)
+                    if (data.setup) {
+                        data.setup();
+                    }
+
+                    if (data.isVictory) {
+                        input.style.display = "none";
+                    } else {
+                        input.style.display = "block";
+                        input.value = "";
+                        input.placeholder = data.placeholder || "Sua resposta...";
+                        setTimeout(() => input.focus(), 50);
+                    }
+
+                    clueContainer.style.opacity = 1;
+                }, 300);
+
+                updateNavigation();
+            }
+
+            function downloadFile(filename, content) {
+                const element = document.createElement('a');
+                element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(content));
+                element.setAttribute('download', filename);
+                element.style.display = 'none';
+                document.body.appendChild(element);
+                element.click();
+                document.body.removeChild(element);
+            }
+
+            function playMorse(code) {
+                const dot = 0.1;
+                const dash = dot * 3;
+                const pause = dot;
+                let time = audioCtx.currentTime;
+
+                code.split('').forEach(char => {
+                    if (char === '.') {
+                        beep(dot, time);
+                        time += dot + pause;
+                    } else if (char === '-') {
+                        beep(dash, time);
+                        time += dash + pause;
+                    } else if (char === ' ') {
+                        time += dot * 2;
+                    } else if (char === '/') {
+                        time += dot * 4;
+                    }
+                });
+            }
+
+            function beep(duration, startTime) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, startTime);
+                gain.gain.setValueAtTime(0.1, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            }
+
+            function updateNavigation() {
+                navContainer.innerHTML = "";
+                if (maxUnlockedPhase > 1) {
+                    navContainer.classList.remove('opacity-0');
+                    for (let i = 1; i <= maxUnlockedPhase; i++) {
+                        const btn = document.createElement('button');
+                        btn.innerText = phases[i].isVictory ? "★" : i;
+                        btn.className = `nav-btn w-10 h-10 rounded-full flex items-center justify-center text-lg font-mono cursor-pointer ${currentPhase === i ? 'active' : ''}`;
+                        btn.onclick = () => loadPhase(i);
+                        navContainer.appendChild(btn);
+                    }
+                }
+            }
+
+            function shakeInput() {
+                input.classList.add('translate-x-2', 'border-red-500'); 
+                setTimeout(() => {
+                    input.classList.remove('translate-x-2');
+                    input.classList.add('-translate-x-2');
+                }, 100);
+                setTimeout(() => {
+                    input.classList.remove('-translate-x-2');
+                    input.classList.remove('border-red-500'); 
+                }, 500);
+                input.value = "";
+            }
+        });
+    </script>
+</body>
+</html>
